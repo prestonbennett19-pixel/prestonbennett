@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maze Runner</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#ffe6b0;--surface:#fff5db;--ink:#3b1f2b;--muted:#7a4a3a;--marigold:#f5a623;--rust:#a63a24;--tomato:#e8472b}
+@media (prefers-color-scheme:dark){:root{--bg:#2b1a14;--surface:#3d2519;--ink:#ffe9c9;--muted:#e8b98f;--rust:#7d2b1a}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Comic Sans MS","Comic Sans","Patrick Hand","Chalkboard SE",sans-serif;font-size:1.12rem;line-height:1.55}
+a{color:var(--ink)}a:hover{color:var(--tomato)}
+.bar{background:var(--rust);padding:.7rem 1rem;border-bottom:5px solid var(--marigold);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.5rem}
+.bar a{color:#fff5db}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:.2rem 0 .6rem}
+h2{font-size:1.6rem;margin:.2rem 0 .6rem}
+p{margin:0 0 1rem}
+.panel{background:var(--surface);border:3px solid var(--rust);border-radius:16px;padding:1.2rem 1.4rem}
+.top{display:inline-block;margin-top:.4rem}
+.game-page{padding:1.5rem 1rem 2.5rem}
+.game-panel{max-width:900px;margin:0 auto}
+.lede{color:var(--muted);font-size:1.2rem}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.4rem;margin:.6rem 0 .8rem}
+.hp{flex:1 1 260px;display:flex;align-items:center;gap:.6rem}
+.hp b{white-space:nowrap}
+.hp-bar{flex:1;height:22px;background:var(--bg);border:3px solid var(--rust);border-radius:999px;overflow:hidden}
+.hp-fill{height:100%;width:100%;background:#6bbf59;border-radius:999px;transition:width .35s ease,background .35s}
+.stat{white-space:nowrap}
+.stage{position:relative}
+#game{display:block;width:100%;height:auto;border:4px solid var(--rust);border-radius:14px;background:#ffe8b5;touch-action:none}
+.overlay{position:absolute;inset:4px;border-radius:10px;background:rgba(43,26,20,.82);color:#fff5db;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.5rem;padding:1rem}
+.overlay[hidden]{display:none}
+.overlay h2{margin:0;font-size:2rem}
+.overlay p{margin:0 0 .5rem;max-width:34ch}
+.btn{font:inherit;font-size:1.15rem;background:var(--marigold);color:#2e1620;border:3px solid #2e1620;border-radius:12px;padding:.45rem 1.2rem;cursor:pointer;transition:transform .15s}
+.btn:hover{transform:translateY(-2px) rotate(-1deg)}
+.btn:active{transform:translateY(1px)}
+.status{min-height:1.6em;margin:.7rem 0 0;font-weight:bold}
+.howto{display:grid;gap:.5rem;margin-top:1rem}
+.howto p{margin:0}
+.sw{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.2em;border-radius:4px;margin-right:.4rem;border:2px solid #a87f45;text-align:center;line-height:1em;font-size:.85em;font-weight:bold}
+.sw.warn{background:#ffc81e;color:#5a3000}
+.sw.hot{background:#e8472b;border-color:#8c2a16;color:#fff}
+.pad{display:none;justify-content:space-between;align-items:center;margin-top:1rem;user-select:none;-webkit-user-select:none}
+@media (pointer:coarse){.pad{display:flex}}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:6px}
+.dpad button,.jump{font:inherit;font-size:1.5rem;background:var(--marigold);color:#2e1620;border:3px solid #2e1620;border-radius:14px;touch-action:none}
+.dpad .up{grid-column:2}.dpad .left{grid-row:2;grid-column:1}.dpad .down{grid-row:2;grid-column:2}.dpad .right{grid-row:2;grid-column:3}
+.jump{width:96px;height:96px;border-radius:50%;font-size:1.2rem}
+
+</style>
+</head>
+<body id="top">
+<div class="bar"><a href="scratch.html">← Back to My Scratch Page</a><span><a href="index.html">Home</a> · <a href="resume.html">Résumé</a> · <a href="about_me.html">About Me</a> · <a href="video.html">Video</a></span></div>
+<div class="game-page">
+  <main class="panel game-panel">
+    <h1>Maze Runner</h1>
+    <p class="lede">Every maze is brand new. Run to the gold star, and don’t let the traps drain your health.</p>
+    <div class="hud">
+      <div class="hp"><b>Health</b>
+        <div class="hp-bar" id="hpBar" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="hp-fill" id="hpFill"></div></div>
+        <span id="hpText">100 / 100</span></div>
+      <span class="stat">Level <b id="level">1</b></span>
+      <span class="stat">Time <b id="time">0:00</b></span>
+      <span class="stat">Jump: <b id="jumpState">ready</b></span>
+      <button class="btn" id="newMaze" type="button">New maze</button>
+    </div>
+    <div class="stage">
+      <canvas id="game" tabindex="-1" role="img" aria-label="Top-down maze with traps. Use arrow keys or WASD to move and Space to jump."></canvas>
+      <div class="overlay" id="overlay"><h2 id="ovTitle"></h2><p id="ovText"></p><button class="btn" id="ovBtn" type="button"></button></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="pad" aria-label="Touch controls">
+      <div class="dpad">
+        <button class="up" data-dir="up" type="button" aria-label="Up">▲</button>
+        <button class="left" data-dir="left" type="button" aria-label="Left">◀</button>
+        <button class="down" data-dir="down" type="button" aria-label="Down">▼</button>
+        <button class="right" data-dir="right" type="button" aria-label="Right">▶</button>
+      </div>
+      <button class="jump" id="jumpBtn" type="button">Jump</button>
+    </div>
+    <section class="howto" id="howto">
+      <h2>How to play</h2>
+      <p><b>Move:</b> arrow keys or WASD. <b>Jump:</b> Space (it takes a moment to recharge).</p>
+      <p><span class="sw warn">!</span>A yellow trap is about to fire. The ring fills up, then the spikes pop.</p>
+      <p><span class="sw hot"></span>Red spikes hurt, so wait for them to retract or jump right over them.</p>
+      <p>Each hit costs 20 health. Lose it all and you start over on a new maze. Each level adds more traps.</p>
+      <a class="top" href="#top">Back to Top</a>
+    </section>
+  </main>
+</div>
+<script>
+(() => {
+'use strict';
+const T=32, CW=12, CH=9, COLS=CW*2+1, ROWS=CH*2+1;
+const WARN=0.9, ACT=0.8, MAXHP=100, DMG=20, JUMP_T=0.55, JUMP_CD=0.3, SPEED=140, HALF=8;
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+cv.width=COLS*T; cv.height=ROWS*T;
+const $=id=>document.getElementById(id);
+const el={fill:$('hpFill'),bar:$('hpBar'),hp:$('hpText'),level:$('level'),time:$('time'),jump:$('jumpState'),status:$('status'),ov:$('overlay'),ovT:$('ovTitle'),ovP:$('ovText'),ovB:$('ovBtn')};
+let maze,traps,trapMap,exit,p,wall,onBtn=null;
+let level=1,state='ready',hp=MAXHP,time=0,clock=0,inv=0,shake=0,jumpT=0,jumpCd=0;
+const down=new Set();
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function makeMaze(){
+  const g=Array.from({length:ROWS},()=>Array(COLS).fill(1));
+  const seen=new Set(['0,0']), stack=[[0,0]]; g[1][1]=0;
+  while(stack.length){
+    const [cx,cy]=stack[stack.length-1];
+    const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[cx+dx,cy+dy,dx,dy])
+      .filter(([x,y])=>x>=0&&y>=0&&x<CW&&y<CH&&!seen.has(x+','+y));
+    if(!nb.length){stack.pop();continue}
+    const [nx,ny,dx,dy]=nb[Math.random()*nb.length|0];
+    g[cy*2+1+dy][cx*2+1+dx]=0; g[ny*2+1][nx*2+1]=0;
+    seen.add(nx+','+ny); stack.push([nx,ny]);
+  }
+  for(let i=0;i<14;i++){ // knock out a few walls so there are loops and alternate routes
+    const r=1+(Math.random()*(ROWS-2)|0), c=1+(Math.random()*(COLS-2)|0);
+    if(g[r][c]!==1) continue;
+    if(r%2===1&&c%2===0&&g[r][c-1]===0&&g[r][c+1]===0) g[r][c]=0;
+    else if(c%2===1&&r%2===0&&g[r-1][c]===0&&g[r+1][c]===0) g[r][c]=0;
+  }
+  return g;
+}
+function solve(){
+  const prev=new Map(), q=[[1,1]]; prev.set(1*COLS+1,null);
+  while(q.length){
+    const [c,r]=q.shift();
+    if(c===exit.c&&r===exit.r) break;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nc=c+dx,nr=r+dy,k=nr*COLS+nc;
+      if(maze[nr][nc]===0&&!prev.has(k)){prev.set(k,[c,r]);q.push([nc,nr])}
+    }
+  }
+  const path=[]; let cur=[exit.c,exit.r];
+  while(cur){path.push(cur); cur=prev.get(cur[1]*COLS+cur[0])}
+  return path.reverse();
+}
+function placeTraps(path){
+  const total=Math.min(8+level*3,30), onPath=Math.ceil(total*.65);
+  traps=[]; trapMap=new Map();
+  const ok=(c,r)=>Math.abs(c-1)+Math.abs(r-1)>=5 && Math.abs(c-exit.c)+Math.abs(r-exit.r)>=3 &&
+    traps.every(t=>Math.abs(t.c-c)+Math.abs(t.r-r)>=3);
+  const add=(c,r)=>{const per=3+Math.random()*.8,t={c,r,per,off:Math.random()*per};traps.push(t);trapMap.set(r*COLS+c,t)};
+  shuffle(path.slice()).forEach(([c,r])=>{if(traps.length<onPath&&ok(c,r))add(c,r)});
+  const floors=[]; for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(maze[r][c]===0)floors.push([c,r]);
+  shuffle(floors).forEach(([c,r])=>{if(traps.length<total&&ok(c,r))add(c,r)});
+}
+function buildWall(){
+  wall=document.createElement('canvas'); wall.width=cv.width; wall.height=cv.height;
+  const w=wall.getContext('2d');
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const x=c*T,y=r*T;
+    if(maze[r][c]===1){
+      w.fillStyle='#6e2c1d';w.fillRect(x,y,T,T);
+      w.fillStyle='#8f3d28';w.fillRect(x+3,y+3,T-6,T-6);
+      w.fillStyle='#a84d33';w.fillRect(x+3,y+3,T-6,4);
+    }else{
+      w.fillStyle=(r+c)%2?'#ffe8b5':'#fcdfa0';w.fillRect(x,y,T,T);
+    }
+  }
+}
+function newMaze(){
+  maze=makeMaze(); exit={c:COLS-2,r:ROWS-2};
+  placeTraps(solve());
+  p={x:1.5*T,y:1.5*T}; hp=MAXHP; time=0; inv=0; shake=0; jumpT=0; jumpCd=0;
+  buildWall(); say('Find the gold star. Watch for yellow warnings!');
+}
+function say(t){el.status.textContent=t}
+function trapState(t){
+  const m=(clock+t.off)%t.per, safe=t.per-WARN-ACT;
+  if(m<safe) return {s:0};
+  if(m<safe+WARN) return {s:1,f:(m-safe)/WARN};
+  return {s:2};
+}
+
+const solid=(x,y)=>{const c=Math.floor(x/T),r=Math.floor(y/T);return r<0||c<0||r>=ROWS||c>=COLS||maze[r][c]===1};
+const canStand=(x,y)=>!(solid(x-HALF,y-HALF)||solid(x+HALF,y-HALF)||solid(x-HALF,y+HALF)||solid(x+HALF,y+HALF));
+const timeStr=()=>Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0');
+
+function update(dt){
+  if(state!=='playing') return;
+  time+=dt; inv=Math.max(0,inv-dt); shake=Math.max(0,shake-dt);
+  jumpCd=Math.max(0,jumpCd-dt); jumpT=Math.max(0,jumpT-dt);
+  let dx=(down.has('right')?1:0)-(down.has('left')?1:0), dy=(down.has('down')?1:0)-(down.has('up')?1:0);
+  if(dx||dy){
+    const l=Math.hypot(dx,dy); dx/=l; dy/=l;
+    const nx=p.x+dx*SPEED*dt; if(canStand(nx,p.y)) p.x=nx;
+    const ny=p.y+dy*SPEED*dt; if(canStand(p.x,ny)) p.y=ny;
+  }
+  const tr=trapMap.get((p.y/T|0)*COLS+(p.x/T|0));
+  if(tr&&inv===0&&jumpT===0&&trapState(tr).s===2){
+    hp=Math.max(0,hp-DMG); inv=1; shake=.25;
+    if(hp===0){state='lost';say('Out of health.');show('Out of health','The traps got you this time.','Try a new maze',()=>{newMaze();state='playing'});}
+    else say('Ouch! Spikes hit you for '+DMG+'. Wait for the warning, then jump or wait it out.');
+  }
+  if(state==='playing'&&Math.hypot(p.x-(exit.c+.5)*T,p.y-(exit.r+.5)*T)<14){
+    state='won'; say('You made it!');
+    show('You made it!','Time '+timeStr()+' with '+hp+' health left.','Next maze',()=>{level++;newMaze();state='playing'});
+  }
+}
+
+function drawTrap(t){
+  const cx=t.c*T+T/2, cy=t.r*T+T/2, s=trapState(t);
+  ctx.fillStyle='#d9b77a'; ctx.fillRect(cx-12,cy-12,24,24);
+  ctx.strokeStyle='#a87f45'; ctx.lineWidth=2; ctx.strokeRect(cx-12,cy-12,24,24);
+  if(s.s===0){ctx.fillStyle='#a87f45';for(const [a,b] of [[-6,-6],[6,-6],[-6,6],[6,6]]){ctx.beginPath();ctx.arc(cx+a,cy+b,1.8,0,7);ctx.fill()}}
+  else if(s.s===1){
+    const pulse=.5+.5*Math.sin(clock*18);
+    ctx.fillStyle='rgba(255,200,30,'+(.5+.4*pulse)+')'; ctx.fillRect(cx-12,cy-12,24,24);
+    ctx.strokeStyle='#8a5a00'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,14,-Math.PI/2,-Math.PI/2+s.f*Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#5a3000'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!',cx,cy+1);
+  }else{
+    ctx.fillStyle='#e8472b'; ctx.fillRect(cx-12,cy-12,24,24);
+    ctx.fillStyle='#fff3e0';
+    for(const [a,b] of [[-6,-6],[6,-6],[-6,6],[6,6],[0,0]]){ctx.beginPath();ctx.moveTo(cx+a-4,cy+b+4);ctx.lineTo(cx+a,cy+b-5);ctx.lineTo(cx+a+4,cy+b+4);ctx.fill()}
+  }
+}
+function drawExit(){
+  const cx=(exit.c+.5)*T, cy=(exit.r+.5)*T, pulse=1+.12*Math.sin(clock*4);
+  ctx.fillStyle='rgba(245,166,35,.3)'; ctx.beginPath(); ctx.arc(cx,cy,15*pulse,0,7); ctx.fill();
+  ctx.fillStyle='#f5a623'; ctx.strokeStyle='#8a5a00'; ctx.lineWidth=2; ctx.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=(i%2?5:12)*pulse;ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r)}
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawPlayer(){
+  if(inv>0&&Math.floor(clock*12)%2) return;
+  const z=jumpT>0?Math.sin(Math.PI*(1-jumpT/JUMP_T))*16:0;
+  ctx.fillStyle='rgba(59,31,43,'+(.3-z/80)+')'; ctx.beginPath(); ctx.ellipse(p.x,p.y+6,9-z/6,5-z/10,0,0,7); ctx.fill();
+  const y=p.y-z;
+  ctx.fillStyle='#3f5b4a'; ctx.beginPath(); ctx.ellipse(p.x,y+3,9,6,0,0,7); ctx.fill();
+  ctx.fillStyle='#f2c6a0'; ctx.beginPath(); ctx.arc(p.x,y-2,6,0,7); ctx.fill();
+  ctx.fillStyle='#3b2a22'; ctx.beginPath(); ctx.arc(p.x,y-2,6.2,Math.PI,2*Math.PI); ctx.fill();
+}
+function draw(){
+  ctx.save();
+  if(shake>0) ctx.translate((Math.random()-.5)*6,(Math.random()-.5)*6);
+  ctx.drawImage(wall,0,0);
+  ctx.strokeStyle='#6bbf59'; ctx.lineWidth=3; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.arc(1.5*T,1.5*T,12,0,7); ctx.stroke(); ctx.setLineDash([]);
+  traps.forEach(drawTrap); drawExit(); drawPlayer();
+  ctx.restore();
+  if(inv>.6){ctx.fillStyle='rgba(232,71,43,'+Math.min(.3,(inv-.6)*.8)+')';ctx.fillRect(0,0,cv.width,cv.height)}
+}
+function hud(){
+  const pct=hp/MAXHP*100;
+  el.fill.style.width=pct+'%'; el.fill.style.background=pct>60?'#6bbf59':pct>30?'#f5a623':'#e8472b';
+  el.hp.textContent=hp+' / '+MAXHP; el.bar.setAttribute('aria-valuenow',hp);
+  el.level.textContent=level; el.time.textContent=timeStr();
+  el.jump.textContent=(jumpT>0||jumpCd>0)?'recharging':'ready';
+}
+
+function show(t,txt,btn,fn){
+  el.ovT.textContent=t; el.ovP.textContent=txt; el.ovB.textContent=btn; onBtn=fn; el.ov.hidden=false; el.ovB.focus();
+}
+el.ovB.addEventListener('click',()=>{el.ov.hidden=true; el.ovB.blur(); onBtn&&onBtn()});
+$('newMaze').addEventListener('click',e=>{e.currentTarget.blur(); newMaze(); el.ov.hidden=true; state='playing'});
+
+const KEYS={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down'};
+function jump(){if(state==='playing'&&jumpT===0&&jumpCd===0){jumpT=JUMP_T;jumpCd=JUMP_T+JUMP_CD}}
+addEventListener('keydown',e=>{
+  if(state!=='playing') return;
+  if(KEYS[e.code]){down.add(KEYS[e.code]);e.preventDefault()}
+  else if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}
+});
+addEventListener('keyup',e=>{if(KEYS[e.code])down.delete(KEYS[e.code])});
+addEventListener('blur',()=>down.clear());
+document.querySelectorAll('.pad [data-dir]').forEach(b=>{
+  const d=b.dataset.dir;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();down.add(d)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>down.delete(d)));
+});
+$('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+
+newMaze();
+show('Ready to run?','Reach the gold star. Wait out the yellow warning, or jump over the spikes with Space.','Start',()=>{state='playing'});
+let last=performance.now();
+(function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+  update(dt); draw(); hud(); requestAnimationFrame(frame);
+})(last);
+})();
+
+</script>
+</body>
+</html>
